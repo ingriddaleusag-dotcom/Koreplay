@@ -167,7 +167,7 @@ internal fun ModernEpisodePanel(
                         ModernEpisodeCard(
                             title = displayMode.episodeLabel(episode, original, meta),
                             description = meta.overview.orEmpty(), still = TmdbApi.getImageUrl(meta.stillPath, "w300"),
-                            selected = current, playing = { true }, onClick = pick,
+                            selected = current, playing = { true }, onClick = pick, url = episode.url,
                         )
                     } else if (automaticCards) {
                         ModernRichEpisodeCell(episode, episode.name.ifBlank { "第${original + 1}集" }, meta, current, { true }, pick)

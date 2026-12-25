@@ -254,14 +254,14 @@ internal fun ModernRichEpisodeCell(
     ModernEpisodeCard(
         meta?.episodeNumber?.let { "第${it}集 · $title" } ?: title,
         episode.displaySubtitle.ifBlank { meta?.overview.orEmpty() }, still, selected, playing, onClick,
-        imageDescription = title,
+        imageDescription = title, url = episode.url,
     )
 }
 
 @Composable
 internal fun ModernEpisodeCard(
     title: String, description: String, still: String, selected: Boolean, playing: () -> Boolean,
-    onClick: () -> Unit, imageDescription: String = title,
+    onClick: () -> Unit, imageDescription: String = title, url: String = "",
 ) {
     val palette = modernPalette()
     val shape = RoundedCornerShape(12.dp)
@@ -302,6 +302,7 @@ internal fun ModernEpisodeCard(
             if (description.isNotBlank()) {
                 Text(description, color = palette.secondary, fontSize = 11.5.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
             }
+            if (url.isNotBlank()) PanLinkBadge(url, Modifier.padding(top = 4.dp))
         }
     }
 }

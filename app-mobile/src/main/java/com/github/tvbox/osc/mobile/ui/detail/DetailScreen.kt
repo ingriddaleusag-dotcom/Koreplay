@@ -1192,7 +1192,7 @@ private fun IntroTab(
                                         val description = meta.overview.orEmpty()
                                         val still = com.github.tvbox.osc.mobile.tmdb.TmdbApi.getImageUrl(meta.stillPath, "w300")
                                         if (modern) {
-                                            ModernEpisodeCard(label, description, still, selected, playing, pick)
+                                            ModernEpisodeCard(label, description, still, selected, playing, pick, url = episode.url)
                                         } else {
                                             InlineRichEpisodeCell(label, description, still, selected, pick)
                                         }

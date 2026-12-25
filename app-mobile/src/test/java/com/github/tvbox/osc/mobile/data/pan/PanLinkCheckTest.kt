@@ -34,6 +34,13 @@ class PanLinkCheckTest {
         assertNull(PanLinkCheck.parse(null))
     }
 
+    @Test fun baiduStatusMapping() {
+        assertEquals(PanLinkStatus.Invalid, PanLinkCheck.baiduStatus("<title>页面不存在</title>", ""))
+        assertEquals(PanLinkStatus.NeedPassword, PanLinkCheck.baiduStatus("请输入提取码", ""))
+        assertEquals(PanLinkStatus.Valid, PanLinkCheck.baiduStatus("var yunData = {share_uk: 1}", ""))
+        assertEquals(PanLinkStatus.Unknown, PanLinkCheck.baiduStatus("<html>hi</html>", ""))
+    }
+
     @Test fun quarkStatusMapping() {
         assertEquals(PanLinkStatus.Valid, PanLinkCheck.quarkStatus(0))
         assertEquals(PanLinkStatus.NeedPassword, PanLinkCheck.quarkStatus(41008))
