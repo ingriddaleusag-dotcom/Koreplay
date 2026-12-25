@@ -238,6 +238,7 @@ internal fun ModernEpisodeCell(
             modifier = (if (compact) Modifier else Modifier.weight(1f))
                 .then(if (selected && !compact) Modifier.basicMarquee(iterations = Int.MAX_VALUE, velocity = 30.dp) else Modifier),
         )
+        if (!compact) PanLinkBadge(episode.url, Modifier.padding(start = 6.dp))
         if (selected && !compact) EqualizerBars(palette.onAccent, playing = playing())
     }
 }
