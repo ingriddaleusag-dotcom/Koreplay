@@ -244,7 +244,7 @@ private class Tab private constructor(
     }
 }
 
-private enum class Page { Tabs, Detail, ApiList, LiveConfig, TmdbConfig, TmdbSourceMatch, Extension, ShortDramaSources, ThemeSetting, RfwTheme, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, AiSubtitle, EpisodeRuleSetting, WallpaperSetting, Changelog, Contributors, CacheManage, LogSettings, BackupSync, WallpaperLibrary, NodeWebview, Search, Favorite, History, SourceFolder }
+private enum class Page { Tabs, Detail, ApiList, LiveConfig, TmdbConfig, TmdbSourceMatch, Extension, ShortDramaSources, ThemeSetting, RfwTheme, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, AiSubtitle, EpisodeRuleSetting, WallpaperSetting, Changelog, Contributors, Downloads, CacheManage, LogSettings, BackupSync, WallpaperLibrary, NodeWebview, Search, Favorite, History, SourceFolder }
 
 /** TMDB 页面栈：Detail 可叠加 Person/Season/新 Detail */
 internal sealed interface TmdbRoute {
@@ -1111,7 +1111,7 @@ fun MobileRoot() {
                 page == Page.LiveConfig ||
                 page == Page.Extension ||
                 page == Page.WallpaperSetting || page == Page.ShortDramaSources || page == Page.ThemeSetting || page == Page.RfwTheme || page == Page.DanmakuStyleSetting || page == Page.PlaybackSetting || page == Page.AiSubtitle ||
-                page == Page.Changelog || page == Page.Contributors || page == Page.CacheManage || page == Page.LogSettings || page == Page.BackupSync ||
+                page == Page.Changelog || page == Page.Contributors || page == Page.Downloads || page == Page.CacheManage || page == Page.LogSettings || page == Page.BackupSync ||
                 page == Page.Search || page == Page.Favorite || page == Page.History -> {
                 navForward = false
                 page = Page.Tabs
@@ -1391,6 +1391,10 @@ fun MobileRoot() {
                                     navForward = true
                                     page = Page.Contributors
                                 },
+                                onDownloads = {
+                                    navForward = true
+                                    page = Page.Downloads
+                                },
                                 onCacheManage = {
                                     navForward = true
                                     page = Page.CacheManage
@@ -1587,6 +1591,7 @@ fun MobileRoot() {
                 DetailScreen(
                     state = detailState,
                     playbackState = detailVm.state,
+                    onPlayDownload = ::openPlaybackItem,
                     showKey = detailItem?.let { "${it.sourceKey}#${it.id}" }.orEmpty(),
                     onBack = leaveDetail,
                     onRetry = detailVm::retry,
@@ -1756,6 +1761,16 @@ fun MobileRoot() {
                     navForward = false
                     page = Page.PlaybackSetting
                 })
+            }
+
+            Page.Downloads -> WallpaperBackground(Modifier.fillMaxSize()) {
+                com.github.tvbox.osc.mobile.ui.download.DownloadsScreen(
+                    onBack = {
+                        navForward = false
+                        page = Page.Tabs
+                    },
+                    onPlay = ::openPlaybackItem,
+                )
             }
 
             Page.CacheManage -> WallpaperBackground(Modifier.fillMaxSize()) {

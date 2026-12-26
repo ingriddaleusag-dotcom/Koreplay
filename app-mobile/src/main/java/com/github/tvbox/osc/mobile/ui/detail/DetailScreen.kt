@@ -84,6 +84,7 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MyLocation
@@ -254,6 +255,7 @@ fun DetailScreen(
     externalSession: PlayerSession? = null,
     /** 详情页退场动画期间为 false，防止退场页抢回已交接给小窗的视频宿主 View。 */
     surfaceActive: Boolean = true,
+    onPlayDownload: (VodItem) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -712,6 +714,8 @@ fun DetailScreen(
                             onToggleSummary = onToggleSummary,
                             onShowPoster = { posterOpen = true },
                             onOpenLink = onOpenVodLink,
+                            onPlayDownload = onPlayDownload,
+                            downloadRequest = { session.downloadRequest(state.inlinePlay) },
                         )
 
                         plotTabIndex -> state.tmdb?.let { tmdb ->
@@ -983,6 +987,8 @@ private fun IntroTab(
     onToggleSummary: () -> Unit,
     onShowPoster: () -> Unit,
     onOpenLink: (VodLinkSpan) -> Unit = {},
+    onPlayDownload: (VodItem) -> Unit,
+    downloadRequest: () -> PlayRequest?,
 ) {
     val scheme = MaterialTheme.colorScheme
     val wallpaper by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state
@@ -995,6 +1001,17 @@ private fun IntroTab(
     val baseInlineHeight = inlineEpisodeHeight()
     val landscapeWindow = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape
     val rawEpisodes = state.currentSource?.episodes.orEmpty()
+    var showDownloads by remember(state.info?.id, state.sourceIndex) { mutableStateOf(false) }
+    val canDownload = rawEpisodes.isNotEmpty() &&
+        !(state.playingSourceIndex == state.sourceIndex && state.inlinePlay?.isLive == true) &&
+        rawEpisodes.any { !it.url.startsWith("file:", true) && !it.url.startsWith("content:", true) }
+    val onDownload: (() -> Unit)? = if (canDownload) ({ showDownloads = true }) else null
+    if (showDownloads) {
+        com.github.tvbox.osc.mobile.ui.download.DownloadSheet(
+            state = state, onClose = { showDownloads = false }, onPlay = onPlayDownload,
+            downloadRequest = downloadRequest,
+        )
+    }
     val hasTmdb = remember(state.episodeMeta) { state.hasTmdbEpisodeText }
     val mode = state.episodeDisplayMode.visible(hasTmdb)
     val paging = rememberEpisodePanelPaging(
@@ -1076,6 +1093,7 @@ private fun IntroTab(
                             playing = playing,
                             onToggleReversed = onToggleReversed,
                             onToggleLayout = onToggleEpisodeLayout,
+                            onDownload = onDownload,
                             onLocate = {
                                 if (paging.currentPosition >= 0) paging.jumpTo(paging.currentPosition)
                             },
@@ -1123,6 +1141,7 @@ private fun IntroTab(
                         resolving = state.resolving,
                         onToggleReversed = onToggleReversed,
                         onToggleLayout = onToggleEpisodeLayout,
+                        onDownload = onDownload,
                         onLocate = {
                             if (paging.currentPosition >= 0) paging.jumpTo(paging.currentPosition)
                         },
@@ -2301,6 +2320,7 @@ private fun EpisodeHeader(
     onToggleReversed: () -> Unit,
     onToggleLayout: () -> Unit,
     onLocate: () -> Unit,
+    onDownload: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -2326,6 +2346,11 @@ private fun EpisodeHeader(
                 modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(6.dp))
+        }
+        if (onDownload != null) {
+            IconButton(onClick = onDownload) {
+                Icon(Icons.Rounded.Download, "离线下载", tint = scheme.onSurfaceVariant, modifier = Modifier.size(21.dp))
+            }
         }
         IconButton(onClick = onToggleLayout) {
             Icon(

@@ -9,6 +9,7 @@ import com.github.tvbox.osc.mobile.ui.adaptive.readableWidth
 import com.github.tvbox.osc.mobile.ui.adaptive.tabContentPadding
 
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Backup
@@ -63,6 +64,8 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 import com.github.tvbox.osc.mobile.ui.wallpaper.hasValidWallpaper
 import com.github.tvbox.osc.mobile.ui.player.aiSubtitleSummary
+import com.github.tvbox.osc.mobile.data.download.DownloadStorage
+import com.github.tvbox.osc.mobile.data.download.OfflineDownloadPrefs
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -91,6 +94,7 @@ fun SettingsScreen(
     onLogSettings: () -> Unit = {},
     onPluginManager: () -> Unit = {},
     onBackupSync: () -> Unit = {},
+    onDownloads: () -> Unit = {},
 ) {
     // 首页DIY 的主题文件读取与解析提前在后台做掉，第一次点进去不用现场解析十几套主题
     val rfwPrewarmContext = androidx.compose.ui.platform.LocalContext.current
@@ -101,6 +105,8 @@ fun SettingsScreen(
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    OfflineDownloadPrefs.load(context)
+    val offlineStorage by OfflineDownloadPrefs.storage.collectAsStateWithLifecycle()
     val themeConfig by ThemeState.config.collectAsStateWithLifecycle()
     // 从弹幕外观页返回时设置页重新组合，读一次当前快照版本刷新副标题
     val danmakuStyleVersion = com.github.tvbox.osc.player.danmu.DanmuStyle.current().version
@@ -227,6 +233,9 @@ fun SettingsScreen(
 
             SettingsGroup("服务与存储") {
                 ExtensionRows("服务与存储", before = true)
+                SettingsRow(icon = Icons.Rounded.Download, iconColor = SettingsTint.Indigo, title = "离线下载",
+                    value = if (offlineStorage == DownloadStorage.PUBLIC) "下载管理 · 公共 Movies/Koreplay" else "下载管理 · 应用私有存储",
+                    onClick = onDownloads)
                 SettingsRow(icon = Icons.Rounded.Backup, iconColor = SettingsTint.Blue, title = "备份与同步",
                     value = "本地备份 · WebDAV", onClick = onBackupSync)
                 SettingsRow(icon = Icons.Rounded.CleaningServices, iconColor = SettingsTint.Teal, title = "存储与缓存",

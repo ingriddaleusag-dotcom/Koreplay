@@ -102,6 +102,14 @@ class LocalVideoTest {
         assertEquals("push_fallback", item.sourceKey)
     }
 
+    @Test fun offlineTitleKeepsEpisodeNameAndEscapesSourceSeparators() {
+        val uri = Uri.fromFile(fixtureFile)
+        val item = localVideoItem(targetContext, uri, "下载\$片#2 · 第1集")
+        assertEquals("下载＄片＃2 · 第1集", item.name)
+        assertEquals("${item.name}\$$uri", item.id)
+        assertEquals("push_fallback", item.sourceKey)
+    }
+
     @Test fun deniedReadPermissionProducesRecoverableError() {
         provider.openFailure = SecurityException("Grant expired")
         val error = captureFailure { localVideoItem(localContext, Uri.parse("content://$AUTHORITY/document/123")) }
