@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -135,6 +136,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
     }
     val pipHideDanmaku = remember(resetKey) { Pref(PlaybackPrefs.pipHideDanmaku) { PlaybackPrefs.pipHideDanmaku = it } }
     val bgPlay = remember(resetKey) { Pref(PlaybackPrefs.backgroundPlay) { PlaybackPrefs.backgroundPlay = it } }
+    val crossAreaMini = remember(resetKey) { Pref(PlaybackPrefs.crossAreaMini) { PlaybackPrefs.crossAreaMini = it } }
     val audioFocus = remember(resetKey) { Pref(PlaybackPrefs.audioFocus) { PlaybackPrefs.audioFocus = it } }
     val noisyPause = remember(resetKey) { Pref(PlaybackPrefs.noisyPause) { PlaybackPrefs.noisyPause = it } }
     val autoNext = remember(resetKey) { Pref(PlaybackPrefs.autoNext) { PlaybackPrefs.autoNext = it } }
@@ -256,6 +258,21 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
             SettingsBlock(title = "默认画面比例", divider = false) {
                 SettingsChoices(ScaleChoices.map { it.value to it.label }, scale.value, { scale.set(it) }, columns = 3)
             }
+        }
+
+        SettingsGroup(
+            "站内小窗",
+            footer = "只控制 App 内的跨页面小窗，不影响系统画中画。关闭后按返回直接结束播放，正在显示的小窗会立即关闭。",
+        ) {
+            SettingsSwitchRow(
+                title = "跨区域小窗",
+                icon = Icons.Rounded.OpenInFull,
+                iconColor = SettingsTint.Indigo,
+                subtitle = "离开详情页后，视频在可拖动的站内小窗继续播放",
+                checked = crossAreaMini.value,
+                onCheckedChange = crossAreaMini::set,
+                divider = false,
+            )
         }
 
         SettingsGroup("画中画") {

@@ -6,6 +6,13 @@ import com.github.tvbox.osc.mobile.ui.player.rememberFullscreenRotation
 import com.github.tvbox.osc.mobile.ui.adaptive.*
 import com.github.tvbox.osc.mobile.ui.navigation.NavigationItem
 import com.github.tvbox.osc.mobile.ui.navigation.SharedNavigationBar
+import com.github.tvbox.osc.mobile.ui.player.GlobalPlayerRuntime
+import com.github.tvbox.osc.mobile.ui.player.GlobalPlayerSession
+import com.github.tvbox.osc.mobile.ui.player.MiniPlayerDefaultLongSide
+import com.github.tvbox.osc.mobile.ui.player.MiniPlayerHost
+import com.github.tvbox.osc.mobile.ui.player.MiniPlayerMaxLongSide
+import com.github.tvbox.osc.mobile.ui.player.MiniPlayerMinLongSide
+import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
 import com.github.tvbox.osc.mobile.ui.navigation.navigationBarHeight
 import com.github.tvbox.osc.mobile.ui.theme.NavPosition
 import com.github.tvbox.osc.mobile.ui.theme.NavLayout
@@ -56,8 +63,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -115,7 +124,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.tvbox.osc.mobile.MainActivity
@@ -274,12 +285,27 @@ fun MobileRoot() {
     val hazeState = rememberHazeState()
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
+    val globalPlayer = remember { GlobalPlayerSession(context) }
+    // null = still at the default bottom-right rest position; once the user
+    // drags the mini player this stores its absolute top-left position in px.
+    var miniPosition by remember { mutableStateOf<Offset?>(null) }
+    var miniPortrait by remember { mutableStateOf(false) }
+    // null = 208dp default; a drag on the corner stores the long side in px.
+    var miniLongSidePx by remember { mutableStateOf<Float?>(null) }
+    DisposableEffect(globalPlayer) {
+        onDispose { globalPlayer.close() }
+    }
     val marketState = (activity as? MainActivity)?.pluginMarketState?.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val backupActions = com.github.tvbox.osc.mobile.ui.settings.rememberBackupActions()
     val navigationConfig = LocalThemeConfig.current.navigation
 
     var page by remember { mutableStateOf(Page.Tabs) }
+    LaunchedEffect(PlaybackPrefs.crossAreaMini, page, globalPlayer.session) {
+        if (!PlaybackPrefs.crossAreaMini && page != Page.Detail && globalPlayer.session != null) {
+            globalPlayer.close()
+        }
+    }
     // 每页的 rememberSaveable 状态（列表滚动位置等）：切换 page 后是否保留记忆。
     // 页面用 when(page) 手写栈，返回上一级时 composable 会离开组合再重建，
     // 没有这个 holder 的话上一页的 rememberLazyListState / rememberScrollState 全部丢失、回到顶部。
@@ -354,6 +380,7 @@ fun MobileRoot() {
 
     val enterDetail: () -> Unit = {
         if (page != Page.Detail) detailOrigin = page
+        globalPlayer.prepareOwner(detailItem)
         navForward = true
         page = Page.Detail
     }
@@ -386,6 +413,15 @@ fun MobileRoot() {
     val detailVm: DetailViewModel = viewModel()
     val detailState by detailVm.state.collectAsStateWithLifecycle()
     val openingItem by detailVm.openingItem.collectAsStateWithLifecycle()
+    globalPlayer.session?.let { playbackSession ->
+        GlobalPlayerRuntime(
+            session = playbackSession,
+            detailVm = detailVm,
+            context = context,
+            ownerKey = globalPlayer.ownerKey,
+            holder = globalPlayer,
+        )
+    }
     val apiVm: ApiConfigViewModel = viewModel()
     val apiLines by apiVm.lines.collectAsStateWithLifecycle()
     val activeApiUrl by apiVm.activeUrl.collectAsStateWithLifecycle()
@@ -739,6 +775,21 @@ fun MobileRoot() {
         }
     }
 
+    /** 点站内小窗：回到同一个详情页，不重新解析、不重新起播。 */
+    val expandGlobalMini: () -> Unit = {
+        val item = globalPlayer.ownerItem
+        if (item != null) {
+            searchVm.pauseSearch()
+            detailItem = item
+            tmdbStack = emptyList()
+            tmdbPlotPanel = null
+            vodLinkCategory = null
+            vodLinkUnderDetail = false
+            showApiPicker = false
+            enterDetail()
+        }
+    }
+
     // 扩展插件拿到的跳转能力：只暴露这几个动作，界面插件内部结构不对扩展公开
     val extensionNavigator = remember {
         object : com.github.tvbox.osc.mobile.extension.ExtensionNavigator {
@@ -785,9 +836,7 @@ fun MobileRoot() {
                 searchVm.pauseSearch()
                 detailItem = item
                 tmdbStack = emptyList()
-                if (page != Page.Detail) detailOrigin = page
-                navForward = true
-                page = Page.Detail
+                enterDetail()
                 detailVm.open(
                     item,
                     detailVm.sourceNameOf(item.sourceKey),
@@ -1434,6 +1483,10 @@ fun MobileRoot() {
                 Modifier.fillMaxSize(),
                 hazeState = hazeState,
             ) {
+                val playbackSession = globalPlayer.session
+                if (playbackSession == null) {
+                    LaunchedEffect(detailItem) { globalPlayer.prepareOwner(detailItem) }
+                } else {
                 DetailScreen(
                     state = detailState,
                     playbackState = detailVm.state,
@@ -1475,9 +1528,11 @@ fun MobileRoot() {
                     isFavorite = detailState.isFavorite,
                     onToggleFavorite = detailVm::toggleFavorite,
                     onOpenVodLink = ::openVodLink,
+                    externalSession = playbackSession,
                 )
                 if (openingItem != null) {
                     LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter))
+                }
                 }
             }
 
@@ -1872,6 +1927,122 @@ fun MobileRoot() {
                     }
                 },
             )
+        }
+
+        val miniSession = globalPlayer.session
+        if (PlaybackPrefs.crossAreaMini &&
+            miniSession != null &&
+            miniSession.title.isNotBlank() &&
+            page != Page.Detail &&
+            !liveFullscreen
+        ) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val density = LocalDensity.current
+                val marginPx = with(density) { 12.dp.toPx() }
+                val statusTopPx = with(density) {
+                    WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx()
+                }
+                val navigationBottomPx = with(density) {
+                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().toPx()
+                }
+                val bottomGapPx = with(density) {
+                    (if (page == Page.Tabs) 88.dp else 12.dp).toPx()
+                }
+                val minLongBasePx = with(density) { MiniPlayerMinLongSide.toPx() }
+                val maxLongCapPx = with(density) { MiniPlayerMaxLongSide.toPx() }
+                val defaultLongPx = with(density) { MiniPlayerDefaultLongSide.toPx() }
+                val maxLongPx = minOf(
+                    maxLongCapPx,
+                    minOf(constraints.maxWidth, constraints.maxHeight) * 0.85f,
+                ).coerceAtLeast(1f)
+                val effectiveMinLongPx = minOf(minLongBasePx, maxLongPx)
+                val minX = marginPx
+                val minY = statusTopPx + marginPx
+                fun widthFor(longPx: Float): Float = if (miniPortrait) longPx * 9f / 16f else longPx
+                fun heightFor(longPx: Float): Float = if (miniPortrait) longPx else longPx * 9f / 16f
+                fun maxXFor(widthPx: Float): Float = (constraints.maxWidth - widthPx - marginPx).coerceAtLeast(minX)
+                fun maxYFor(heightPx: Float): Float =
+                    (constraints.maxHeight - heightPx - navigationBottomPx - bottomGapPx).coerceAtLeast(minY)
+                fun currentLongPx(): Float =
+                    (miniLongSidePx ?: defaultLongPx).coerceIn(effectiveMinLongPx, maxLongPx)
+                fun visibleFor(widthPx: Float, heightPx: Float): Offset {
+                    val maxX = maxXFor(widthPx)
+                    val maxY = maxYFor(heightPx)
+                    return (miniPosition ?: Offset(maxX, maxY)).let {
+                        Offset(it.x.coerceIn(minX, maxX), it.y.coerceIn(minY, maxY))
+                    }
+                }
+                val currentLong = currentLongPx()
+                val widthPx = widthFor(currentLong)
+                val heightPx = heightFor(currentLong)
+                val visible = visibleFor(widthPx, heightPx)
+                val widthDp = with(density) { widthPx.toDp() }
+                val heightDp = with(density) { heightPx.toDp() }
+                val onMiniDrag: (Offset) -> Unit = { delta ->
+                    val maxX = maxXFor(widthPx)
+                    val maxY = maxYFor(heightPx)
+                    val base = (miniPosition ?: Offset(maxX, maxY)).let {
+                        Offset(it.x.coerceIn(minX, maxX), it.y.coerceIn(minY, maxY))
+                    }
+                    miniPosition = Offset(
+                        (base.x + delta.x).coerceIn(minX, maxX),
+                        (base.y + delta.y).coerceIn(minY, maxY),
+                    )
+                }
+                val onMiniResize: (Offset) -> Unit = { delta ->
+                    val baseLong = currentLongPx()
+                    val baseWidth = widthFor(baseLong)
+                    val baseHeight = heightFor(baseLong)
+                    val basePos = visibleFor(baseWidth, baseHeight)
+                    val horizontal = kotlin.math.abs(delta.x) >= kotlin.math.abs(delta.y)
+                    val deltaLong = if (miniPortrait) {
+                        if (horizontal) delta.x * 16f / 9f else delta.y
+                    } else {
+                        if (horizontal) delta.x else delta.y * 16f / 9f
+                    }
+                    val newLong = (baseLong + deltaLong).coerceIn(effectiveMinLongPx, maxLongPx)
+                    val newWidth = widthFor(newLong)
+                    val newHeight = heightFor(newLong)
+                    // Grow toward the bottom-right when there is room. At a screen
+                    // edge, keep the window on-screen by nudging its top-left.
+                    val newMaxX = maxXFor(newWidth)
+                    val newMaxY = maxYFor(newHeight)
+                    miniPosition = Offset(
+                        basePos.x.coerceIn(minX, newMaxX),
+                        basePos.y.coerceIn(minY, newMaxY),
+                    )
+                    miniLongSidePx = newLong
+                }
+                val onToggleOrientation: () -> Unit = {
+                    val longPx = currentLongPx()
+                    val currentPos = visibleFor(widthFor(longPx), heightFor(longPx))
+                    val nextPortrait = !miniPortrait
+                    val nextWidth = if (nextPortrait) longPx * 9f / 16f else longPx
+                    val nextHeight = if (nextPortrait) longPx else longPx * 9f / 16f
+                    if (miniPosition != null) {
+                        val nextMaxX = maxXFor(nextWidth)
+                        val nextMaxY = maxYFor(nextHeight)
+                        miniPosition = Offset(
+                            currentPos.x.coerceIn(minX, nextMaxX),
+                            currentPos.y.coerceIn(minY, nextMaxY),
+                        )
+                    }
+                    miniPortrait = nextPortrait
+                }
+                MiniPlayerHost(
+                    session = miniSession,
+                    portrait = miniPortrait,
+                    onExpand = expandGlobalMini,
+                    onClose = { globalPlayer.close() },
+                    onDrag = onMiniDrag,
+                    onResize = onMiniResize,
+                    onToggleOrientation = onToggleOrientation,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .absoluteOffset { IntOffset(visible.x.roundToInt(), visible.y.roundToInt()) }
+                        .size(width = widthDp, height = heightDp),
+                )
+            }
         }
 
         // 悬浮实时日志球：挂在这个根 Box 的最后一个子项，保证盖在任意页面和 TMDB 全屏层之上；

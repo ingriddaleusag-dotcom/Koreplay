@@ -344,6 +344,20 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
     private data class LyricLine(val at: Long, val text: String)
     private var lyricLines: List<LyricLine> = emptyList()
 
+    /**
+     * Re-entering the same detail page must not restart a still-active stream.
+     * Compare the media identity rather than the request id because detail
+     * reloads can create a new request object for the same URL.
+     */
+    internal fun isCurrentMediaActive(candidate: PlayRequest?): Boolean {
+        val current = request ?: return false
+        if (candidate == null) return false
+        if (current.url != candidate.url || current.title != candidate.title) return false
+        return playState != VideoView.STATE_IDLE &&
+            playState != VideoView.STATE_ERROR &&
+            playState != VideoView.STATE_PLAYBACK_COMPLETED
+    }
+
     var onHistoryProgress: ((media: PlayRequest, position: Long, duration: Long) -> Unit)? = null
     private var mediaRequest: PlayRequest? = null
     private var history: PlaybackHistory.Session? = null
@@ -1646,6 +1660,8 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
     }
 
     fun release() {
+        onHistoryProgress = null
+        onCompleted = null
         onRefreshLive = null
         onPreloadTick = null
         onSeamlessAdopted = null

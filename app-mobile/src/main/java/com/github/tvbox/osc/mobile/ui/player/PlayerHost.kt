@@ -133,7 +133,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -221,6 +220,9 @@ fun PlayerHost(
     sheetAnchorTop: Dp? = null,
     /** 详情页竖屏：整块面板由页面本体平级接管，这里只剩贴着播放器的小浮层 */
     inlinePanels: Boolean = false,
+    /** 主详情页的全局会话由 MobileRoot 统一管理后台播放与生命周期 */
+    manageBackgroundPlayback: Boolean = true,
+    manageLifecycle: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val started = session.playState != VideoView.STATE_IDLE
@@ -235,13 +237,17 @@ fun PlayerHost(
     val currentOnNext by rememberUpdatedState(onNext)
 
     DisposableEffect(session, session.backgroundPlayback) {
-        if (session.backgroundPlayback) {
-            BackgroundPlaybackService.enable(context, session, { currentOnPrev() }, { currentOnNext() })
-        } else {
-            BackgroundPlaybackService.disable(context, session)
+        if (manageBackgroundPlayback) {
+            if (session.backgroundPlayback) {
+                BackgroundPlaybackService.enable(context, session, { currentOnPrev() }, { currentOnNext() })
+            } else {
+                BackgroundPlaybackService.disable(context, session)
+            }
         }
         onDispose {
-            if (session.backgroundPlayback) BackgroundPlaybackService.disable(context, session)
+            if (manageBackgroundPlayback && session.backgroundPlayback) {
+                BackgroundPlaybackService.disable(context, session)
+            }
         }
     }
     // 画中画进出：系统栏由系统接管，界面只留视频。
@@ -293,16 +299,18 @@ fun PlayerHost(
 
     // 退到后台：没开后台播放就暂停（小窗里 Activity 不会 STOP，照常播）
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, session) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            when (event) {
-                androidx.lifecycle.Lifecycle.Event.ON_STOP -> session.onBackground()
-                androidx.lifecycle.Lifecycle.Event.ON_START -> session.onForeground()
-                else -> Unit
+    if (manageLifecycle) {
+        DisposableEffect(lifecycle, session) {
+            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                when (event) {
+                    androidx.lifecycle.Lifecycle.Event.ON_STOP -> session.onBackground()
+                    androidx.lifecycle.Lifecycle.Event.ON_START -> session.onForeground()
+                    else -> Unit
+                }
             }
+            lifecycle.addObserver(observer)
+            onDispose { lifecycle.removeObserver(observer) }
         }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
     }
 
     // 起播自动全屏：每次新起播出画面后进一次；用户退出全屏后同一集不再拉回去
@@ -377,7 +385,7 @@ fun PlayerHost(
                 nextLyric = if (session.subtitleOn) "" else session.nextLyric,
             )
         }
-        AndroidView(factory = { session.host }, modifier = Modifier.fillMaxSize())
+        PlayerSurface(session, modifier = Modifier.fillMaxSize())
 
         GestureLayer(
             session = session,

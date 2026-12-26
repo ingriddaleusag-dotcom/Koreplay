@@ -15,6 +15,7 @@ object PlaybackPrefs {
     private const val KEY_PIP_ACTIONS = "mobile_pip_actions"
     private const val KEY_PIP_HIDE_DANMAKU = "mobile_pip_hide_danmaku"
     private const val KEY_BG_PLAY = "mobile_bg_play"
+    private const val KEY_CROSS_AREA_MINI = "mobile_cross_area_mini"
     private const val KEY_AUDIO_FOCUS = "mobile_audio_focus"
     private const val KEY_NOISY_PAUSE = "mobile_noisy_pause"
     private const val KEY_AUTO_PLAY = "mobile_auto_play"
@@ -126,6 +127,15 @@ object PlaybackPrefs {
         set(value) {
             backgroundPlayState.value = value
             Hawk.put(KEY_BG_PLAY, value)
+        }
+
+    /** 站内跨页面小窗总开关；默认开启，关掉后按返回会结束当前播放。 */
+    private val crossAreaMiniState = mutableStateOf(Hawk.get(KEY_CROSS_AREA_MINI, true))
+    var crossAreaMini: Boolean
+        get() = crossAreaMiniState.value
+        set(value) {
+            crossAreaMiniState.value = value
+            Hawk.put(KEY_CROSS_AREA_MINI, value)
         }
 
     var audioFocus: Boolean
@@ -249,6 +259,7 @@ object PlaybackPrefs {
         listOf(
             HawkConfig.PLAY_SCALE, HawkConfig.EXO_FFMPEG_AUDIO, HawkConfig.EXO_BUFFER_MODE,
             KEY_AUTO_PIP, KEY_PIP_ACTIONS, KEY_PIP_HIDE_DANMAKU, KEY_BG_PLAY, KEY_AUDIO_FOCUS,
+            KEY_CROSS_AREA_MINI,
             KEY_NOISY_PAUSE, KEY_AUTO_PLAY, KEY_PLAYER_BG, KEY_AUTO_NEXT,
             KEY_NEXT_PRELOAD, KEY_NEXT_PRECACHE, KEY_NEXT_PRECACHE_WIFI_ONLY,
             KEY_NEXT_PRECACHE_LEVEL, KEY_NEXT_SEAMLESS,
@@ -257,6 +268,7 @@ object PlaybackPrefs {
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
+        crossAreaMiniState.value = true
         panLinkCheckState.value = true
         controlStyle = STYLE_CLASSIC
         render = 1

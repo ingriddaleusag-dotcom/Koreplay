@@ -249,9 +249,13 @@ fun DetailScreen(
     onToggleFavorite: () -> Unit = {},
     /** 播放控制直接收集源状态，后台不依赖页面的生命周期收集与重组。 */
     playbackState: StateFlow<DetailUiState>? = null,
+    /** 主壳传入全局会话；测试/嵌入式调用不传时沿用页面内会话。 */
+    externalSession: PlayerSession? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
+    val isLocalSession = externalSession == null
+    val session = externalSession ?: remember(context) { PlayerSession(context) }
     val modern = com.github.tvbox.osc.mobile.ui.theme.isModernUi()
     // 用户壁纸：有壁纸时海报沉浸背景让位
     val wallpaper by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state.collectAsStateWithLifecycle()
@@ -318,7 +322,6 @@ fun DetailScreen(
     // 播放器弹层：提升到这里，详情页 bar 的弹幕搜索按钮也能打开
     var playerSheet by remember { mutableStateOf(PlayerSheet.None) }
 
-    val session = remember(context) { PlayerSession(context) }
     val currentState by rememberUpdatedState(state)
     val currentOnPlay by rememberUpdatedState(onPlay)
     val currentOnRefreshLive by rememberUpdatedState(onRefreshLive)
@@ -365,71 +368,70 @@ fun DetailScreen(
             com.github.tvbox.osc.mobile.node.NodeJsSpiderService.dispatchPendingDanmuPushIfAny()
         }
     }
-    // 播放进度交给扩展插件（例如追更进度同步，周历里能接着看）
-    session.onHistoryProgress = progress@{ media, position, duration ->
-        val latest = latestPlaybackState()
-        val info = latest.info ?: return@progress
-        val entry = media.historyEntry ?: return@progress
-        if (info.historyApi != media.historyApi || info.id != entry.id || info.sourceKey != entry.sourceKey) return@progress
-        if (position > 0) {
-            val progress = com.github.tvbox.osc.mobile.extension.PlaybackProgress(
-                tmdbId = latest.tmdb?.tmdbId?.toString(),
-                title = info.name,
-                sourceKey = info.sourceKey,
-                sourceName = info.sourceName,
-                vodId = info.id,
-                pic = info.pic,
-                position = position,
-                episodeName = entry.watchedEpisodeName,
-                episodeIndex = entry.playIndex,
-                duration = duration,
-            )
-            com.github.tvbox.osc.mobile.extension.MobileExtensions.registry.playbackListeners.forEach { listener ->
-                runCatching { listener.onProgress(progress) }
-                    .onFailure { android.util.Log.e("DetailScreen", "Playback listener failed", it) }
-            }
-        }
-    }
-    // 该协程随页面释放，但不会在 Activity STOP 时暂停；切集和播完续集均走这里。
-    // 切换剧集先停止旧播放，再处理新请求，避免两个独立 effect 互相覆盖。
-    LaunchedEffect(session, showKey, playbackState) {
-        session.stopForSwitch()
-        var lastRequest: com.github.tvbox.osc.mobile.data.PlayRequest? = null
-        val states = playbackState ?: snapshotFlow { currentState }
-        states.collect { latest ->
-            session.updateEpisodeTitle(latest.currentEpisode?.name.orEmpty())
-            val request = latest.inlinePlay
-            if (request != lastRequest) {
-                lastRequest = request
-                if (request != null && !session.isAdoptedSeamless(request)) {
-                    session.play(request)
-                    com.github.tvbox.osc.mobile.node.NodeJsSpiderService.dispatchPendingDanmuPushIfAny()
+    // 主壳传了全局会话时由 MobileRoot 统一管理；测试/嵌入式调用没有传时，
+    // 保留原来的页面内会话逻辑，避免破坏已有回归测试。
+    if (isLocalSession) {
+        session.onHistoryProgress = progress@{ media, position, duration ->
+            val latest = latestPlaybackState()
+            val info = latest.info ?: return@progress
+            val entry = media.historyEntry ?: return@progress
+            if (info.historyApi != media.historyApi || info.id != entry.id || info.sourceKey != entry.sourceKey) return@progress
+            if (position > 0) {
+                val progress = com.github.tvbox.osc.mobile.extension.PlaybackProgress(
+                    tmdbId = latest.tmdb?.tmdbId?.toString(),
+                    title = info.name,
+                    sourceKey = info.sourceKey,
+                    sourceName = info.sourceName,
+                    vodId = info.id,
+                    pic = info.pic,
+                    position = position,
+                    episodeName = entry.watchedEpisodeName,
+                    episodeIndex = entry.playIndex,
+                    duration = duration,
+                )
+                com.github.tvbox.osc.mobile.extension.MobileExtensions.registry.playbackListeners.forEach { listener ->
+                    runCatching { listener.onProgress(progress) }
+                        .onFailure { android.util.Log.e("DetailScreen", "Playback listener failed", it) }
                 }
             }
-            session.onLiveResolutionState(latest.resolving, request)
+        }
+        LaunchedEffect(session, showKey, playbackState) {
+            session.stopForSwitch()
+            var lastRequest: com.github.tvbox.osc.mobile.data.PlayRequest? = null
+            val states = playbackState ?: snapshotFlow { currentState }
+            states.collect { latest ->
+                session.updateEpisodeTitle(latest.currentEpisode?.name.orEmpty())
+                val request = latest.inlinePlay
+                if (request != lastRequest) {
+                    lastRequest = request
+                    if (request != null && !session.isAdoptedSeamless(request)) {
+                        session.play(request)
+                        com.github.tvbox.osc.mobile.node.NodeJsSpiderService.dispatchPendingDanmuPushIfAny()
+                    }
+                }
+                session.onLiveResolutionState(latest.resolving, request)
+            }
+        }
+        DisposableEffect(session) {
+            currentOnAttachSeamlessDriver(session)
+            onDispose {
+                currentOnAttachSeamlessDriver(null)
+                session.release()
+            }
+        }
+        SideEffect {
+            session.onRefreshLive = { active -> currentOnRefreshLive(active) }
+            session.onPreloadTick = { snap -> currentOnPreloadProgress(context, snap) }
+            session.onSeamlessAdopted = { token -> currentOnAdoptSeamless(context, token) }
+            session.onRecoverPreload = { failed -> currentOnRecoverPreload(context, failed) }
+            session.onAbortQueuedPreload = { failed -> currentOnAbortQueuedPreload(context, failed) }
+            session.onEpisodePlaybackReady = { currentOnEpisodePlaybackReady() }
+            session.preloadStatusProvider = { currentPreloadStatusProvider() }
+            session.onCompleted = {
+                if (!latestPlaybackState().resolving) playAdjacentEpisode(1)
+            }
         }
     }
-    DisposableEffect(session) {
-        currentOnAttachSeamlessDriver(session)
-        onDispose {
-            currentOnAttachSeamlessDriver(null)
-            session.release()
-        }
-    }
-    SideEffect {
-        session.onRefreshLive = { active -> currentOnRefreshLive(active) }
-        session.onPreloadTick = { snap -> currentOnPreloadProgress(context, snap) }
-        session.onSeamlessAdopted = { token -> currentOnAdoptSeamless(context, token) }
-        session.onRecoverPreload = { failed -> currentOnRecoverPreload(context, failed) }
-        session.onAbortQueuedPreload = { failed -> currentOnAbortQueuedPreload(context, failed) }
-        session.onEpisodePlaybackReady = { currentOnEpisodePlaybackReady() }
-        session.preloadStatusProvider = { currentPreloadStatusProvider() }
-        session.onCompleted = {
-            // 手动切集正在解析时，旧流刚好播完不能再多跳一集。
-            if (!latestPlaybackState().resolving) playAdjacentEpisode(1)
-        }
-    }
-
     val rotateFullscreen = rememberFullscreenRotation(fullscreen, session.videoAspect)
 
     // 返回键由详情页自己收口：全屏先退全屏，再按一次才关详情（否则会被外层直接关页）
@@ -572,6 +574,8 @@ fun DetailScreen(
                 tmdbId = 0,
                 onOpenTmdbPlot = {},
                 episodeMeta = state.episodeMeta,
+                manageBackgroundPlayback = isLocalSession,
+                manageLifecycle = isLocalSession,
                 modifier = playerModifier,
             )
         }
@@ -883,6 +887,8 @@ fun DetailScreen(
             inlinePanels = inlineHost,
             // 页签行本来就有弹幕开关
             showDanmakuToggle = false,
+            manageBackgroundPlayback = isLocalSession,
+            manageLifecycle = isLocalSession,
             modifier = when {
                 fullscreen || pip -> Modifier.fillMaxSize().zIndex(2f)
                 split -> Modifier
