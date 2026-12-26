@@ -100,6 +100,28 @@ public class RoomDataManger {
         AppDataManager.get().getVodRecordDao().delete(currentHistoryApi(), sourceKey, vodInfo.id);
     }
 
+    /**
+     * 同接口下按片名查找播放历史（对应 FongMi HistoryDao.findByName）。
+     * 结果按 updateTime 倒序，保留每条记录各自的 sourceKey，供跨站源续播按集名匹配。
+     */
+    public static List<VodInfo> getVodRecordsByApiAndName(String apiUrl, String name) {
+        List<VodInfo> result = new ArrayList<>();
+        if (apiUrl == null || name == null || name.trim().isEmpty()) return result;
+        String target = name.trim();
+        for (VodRecord record : AppDataManager.get().getVodRecordDao().getAll(apiUrl, Integer.MAX_VALUE)) {
+            if (record.dataJson == null || TextUtils.isEmpty(record.dataJson)) continue;
+            try {
+                VodInfo info = getVodInfoGson().fromJson(record.dataJson, new TypeToken<VodInfo>() {
+                }.getType());
+                if (info == null || info.name == null || !TextUtils.equals(target, info.name.trim())) continue;
+                info.sourceKey = record.sourceKey;
+                result.add(info);
+            } catch (Exception ignored) {
+            }
+        }
+        return result;
+    }
+
     public static List<VodInfo> getAllVodRecord(int limit) {
         VodRecordDao dao = AppDataManager.get().getVodRecordDao();
         String apiUrl = currentHistoryApi();

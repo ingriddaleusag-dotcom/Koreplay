@@ -11,6 +11,7 @@ import com.github.tvbox.osc.bean.Movie
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
 import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
+import com.github.tvbox.osc.mobile.ui.tmdb.findEpisodeByName
 import com.github.tvbox.osc.viewmodel.SourceViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -400,13 +401,31 @@ class DetailViewModel : ViewModel() {
                 val target = record?.let {
                     com.github.tvbox.osc.mobile.ui.tmdb.HistoryResume(historyApi, it).target(playSources)
                 }
+                // 参考 FongMi History.findEpisode：同接口切换站源后，按片名找其他站源的历史，
+                // 再用集名在当前站源的线路/选集中匹配同名集，继承上次播放秒数。
+                val crossResume = if (target == null) {
+                    val title = video.name.orEmpty().ifBlank { openingItem?.name.orEmpty() }.trim()
+                    if (title.isEmpty()) null else withContext(Dispatchers.IO) {
+                        RoomDataManger.getVodRecordsByApiAndName(historyApi, title)
+                    }.firstNotNullOfOrNull { candidate ->
+                        val episodeName = candidate.watchedEpisodeName.orEmpty()
+                            .ifBlank { candidate.playNote.orEmpty() }.trim()
+                        val position = candidate.playPosition.coerceAtLeast(0L)
+                        if (episodeName.isEmpty() || position <= 0L) null
+                        else findEpisodeByName(playSources, episodeName)?.let { (src, ep) ->
+                            Triple(src, ep, position)
+                        }
+                    }
+                } else null
                 val fallback = playSources.indexOfFirst { it.flag == resumeFlag }
-                val resumeSource = target?.first ?: fallback.coerceAtLeast(0)
+                val resumeSource = target?.first ?: crossResume?.first ?: fallback.coerceAtLeast(0)
                 val episodes = playSources.getOrNull(resumeSource)?.episodes.orEmpty()
                 val startEpisode = target?.second
+                    ?: crossResume?.second
                     ?: resumeIndex.takeIf { record == null && fallback >= 0 && it in episodes.indices }
                     ?: if (episodes.isEmpty()) -1 else 0
-                pendingResumePosition = if (target != null && record != null) record.playPosition.coerceAtLeast(0L) else 0L
+                pendingResumePosition = record?.takeIf { target != null }?.playPosition?.coerceAtLeast(0L)
+                    ?: crossResume?.third ?: 0L
                 pendingResumeEpisode = if (pendingResumePosition > 0) startEpisode else -1
                 pendingResumeSource = resumeSource
                 _state.update {
@@ -455,7 +474,7 @@ class DetailViewModel : ViewModel() {
                 // 进页面直接放第一集（关掉「自动播放」就只选中这一集、铺封面等用户点）；
                 // 图文详情不自动起播，正文视频由文章页预置首帧
                 if (_state.value.info?.article == null && startEpisode >= 0) {
-                    if (record != null && target == null && resumeIndex >= 0) {
+                    if (record != null && target == null && crossResume == null && resumeIndex >= 0) {
                         _state.update { it.copy(episodeIndex = -1) }
                         onError?.invoke("上次播放的线路或剧集已变更，请重新选集")
                     } else if (requestedAutoplay != null || PlaybackPrefs.autoPlay) {
