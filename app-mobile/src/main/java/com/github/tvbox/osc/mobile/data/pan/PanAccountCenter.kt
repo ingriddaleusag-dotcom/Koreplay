@@ -43,7 +43,9 @@ enum class PanDrive(
     PAN115("pan115_cookie", "115 网盘", true, "UID", "粘贴 115 cookie（需含 UID）"),
     TIANYI("tianyi_token", "天翼云盘", false, null, "粘贴天翼云盘 token"),
     PAN123("pan123_token", "123 云盘", false, null, "粘贴 123 云盘 token"),
-    YUN139("yun139_authorization", "移动云盘", false, null, "粘贴移动云盘 Authorization"),
+    YUN139("yun139_authorization", "移动云盘", false, null, "粘贴移动云盘 Authorization（Basic 开头）"),
+    XUNLEI("xunlei_cookie", "迅雷云盘", false, null, "粘贴迅雷云盘 cookie"),
+    GUANGYA("guangya_refresh_token", "光鸭云盘", false, null, "粘贴光鸭 refresh_token"),
     QUARK_TV("quark_tv_token", "夸克 TV 登录（原画）", false, null, "粘贴夸克 TV 登录 OAuth JSON"),
     UC_TV("uc_tv_token", "UC TV 登录（原画）", false, null, "粘贴 UC TV 登录 OAuth JSON"),
     ;

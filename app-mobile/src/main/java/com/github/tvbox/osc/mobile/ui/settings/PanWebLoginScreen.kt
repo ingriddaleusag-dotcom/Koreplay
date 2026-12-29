@@ -33,7 +33,12 @@ val PanDrive.webLogin: Pair<String, List<String>>?
             listOf("https://pan.baidu.com", "https://passport.baidu.com")
         PanDrive.PAN115 -> "https://115.com" to
             listOf("https://115.com", "https://passportapi.115.com")
-        // 阿里需要 refresh_token，网页 cookie 不能替代，不提供网页登录
+        PanDrive.TIANYI -> "https://cloud.189.cn" to
+            listOf("https://cloud.189.cn", "https://open.e.189.cn")
+        PanDrive.XUNLEI -> "https://pan.xunlei.com" to
+            listOf("https://pan.xunlei.com", "https://xluser-ssl.xunlei.com")
+        // 阿里需要 refresh_token、123 需要 token、移动需要 Authorization，
+        // 网页 cookie 不能替代，不提供网页登录
         else -> null
     }
 

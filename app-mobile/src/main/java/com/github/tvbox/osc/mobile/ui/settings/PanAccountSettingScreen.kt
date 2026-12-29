@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
 import android.widget.Toast
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
@@ -17,7 +18,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.mobile.data.pan.PanAccountCenter
 import com.github.tvbox.osc.mobile.data.pan.PanCredentialLogic
+import com.github.tvbox.osc.mobile.data.pan.Pan123Login
 import com.github.tvbox.osc.mobile.data.pan.PanDrive
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 网盘账号中心：登录一次，源通过 ENV 读取（见 docs/source-protocol/网盘账号ENV协议.md）。
@@ -32,6 +37,9 @@ fun PanAccountSettingScreen(onBack: () -> Unit) {
     var webLogin by remember { mutableStateOf<PanDrive?>(null) }
     var tvLogin by remember { mutableStateOf<PanDrive?>(null) }
     var draft by remember { mutableStateOf("") }
+    var account by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     webLogin?.let { drive ->
         PanWebLoginScreen(drive = drive, onBack = { webLogin = null })
@@ -113,6 +121,27 @@ fun PanAccountSettingScreen(onBack: () -> Unit) {
             onDismissRequest = { editing = null },
             title = { Text("${drive.label}登录") },
             text = {
+                if (drive == PanDrive.PAN123) {
+                    Column {
+                        OutlinedTextField(
+                            value = account,
+                            onValueChange = { account = it },
+                            label = { Text("123 账号（手机号/邮箱）") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text("123 密码") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            visualTransformation =
+                                androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        )
+                        Text("或在下方直接粘贴 token")
+                    }
+                }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
@@ -122,6 +151,30 @@ fun PanAccountSettingScreen(onBack: () -> Unit) {
                 )
             },
             confirmButton = {
+                if (drive == PanDrive.PAN123) {
+                    TextButton(
+                        enabled = account.isNotBlank() && password.isNotBlank(),
+                        onClick = {
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching { Pan123Login.login(account, password) }
+                                }
+                                result.onSuccess { token ->
+                                    PanAccountCenter.saveCredential(context, drive, token)
+                                    editing = null
+                                    password = ""
+                                    Toast.makeText(context, "123 云盘已连接", Toast.LENGTH_SHORT).show()
+                                }.onFailure {
+                                    Toast.makeText(
+                                        context,
+                                        it.message ?: "123 登录失败",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
+                        },
+                    ) { Text("账号登录") }
+                }
                 if (drive.webLogin != null) {
                     TextButton(onClick = {
                         editing = null
