@@ -260,7 +260,7 @@ private class Tab private constructor(
     }
 }
 
-private enum class Page { Tabs, Detail, ApiList, LiveConfig, TmdbConfig, TmdbSourceMatch, Extension, SpecialSources, ThemeSetting, RfwTheme, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, AiSubtitle, EpisodeRuleSetting, WallpaperSetting, Changelog, Contributors, CacheManage, LogSettings, BackupSync, WallpaperLibrary, NodeWebview, Search, Favorite, History, SourceFolder }
+private enum class Page { Tabs, Detail, ApiList, LiveConfig, TmdbConfig, TmdbSourceMatch, Extension, SpecialSources, ThemeSetting, RfwTheme, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, AiSubtitle, EpisodeRuleSetting, WallpaperSetting, Changelog, Contributors, CacheManage, LogSettings, BackupSync, PanAccount, WallpaperLibrary, NodeWebview, Search, Favorite, History, SourceFolder }
 
 /** TMDB 页面栈：Detail 可叠加 Person/Season/新 Detail */
 internal sealed interface TmdbRoute {
@@ -1395,7 +1395,7 @@ fun MobileRoot() {
             Page.WallpaperLibrary, Page.DanmakuStyleSetting, Page.AiSubtitle,
             Page.EpisodeRuleSetting, Page.TmdbConfig, Page.TmdbSourceMatch,
             Page.SpecialSources, Page.Changelog, Page.Contributors,
-            Page.CacheManage, Page.LogSettings, Page.BackupSync -> "host.settings"
+            Page.CacheManage, Page.LogSettings, Page.BackupSync, Page.PanAccount -> "host.settings"
             else -> "host.vod"
         }
     }
@@ -1588,7 +1588,7 @@ fun MobileRoot() {
                 page == Page.LiveConfig ||
                 page == Page.Extension ||
                 page == Page.WallpaperSetting || page == Page.SpecialSources || page == Page.ThemeSetting || page == Page.RfwTheme || page == Page.DanmakuStyleSetting || page == Page.PlaybackSetting || page == Page.AiSubtitle ||
-                page == Page.Changelog || page == Page.Contributors || page == Page.CacheManage || page == Page.LogSettings || page == Page.BackupSync ||
+                page == Page.Changelog || page == Page.Contributors || page == Page.CacheManage || page == Page.LogSettings || page == Page.BackupSync || page == Page.PanAccount ||
                 page == Page.Search || page == Page.Favorite || page == Page.History -> {
                 navForward = false
                 page = Page.Tabs
@@ -1909,6 +1909,10 @@ fun MobileRoot() {
                                 onLogSettings = {
                                     navForward = true
                                     page = Page.LogSettings
+                                },
+                                onPanAccount = {
+                                    navForward = true
+                                    page = Page.PanAccount
                                 },
                             )
 
@@ -2286,6 +2290,14 @@ fun MobileRoot() {
                 )
             }
 
+            Page.PanAccount -> WallpaperBackground(Modifier.fillMaxSize()) {
+                com.github.tvbox.osc.mobile.ui.settings.PanAccountSettingScreen(
+                    onBack = {
+                        navForward = false
+                        page = Page.Tabs
+                    },
+                )
+            }
             Page.AiSubtitle -> WallpaperBackground(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.AiSubtitleSettingScreen(
                     onBack = {
@@ -2827,6 +2839,34 @@ fun MobileRoot() {
         )
     }
 
+    // 网盘账号授权弹窗：源第一次读取某网盘登录时询问，按订阅记住
+    com.github.tvbox.osc.mobile.data.pan.PanAccountCenter.pendingRequest?.let { request ->
+        AlertDialog(
+            onDismissRequest = {
+                com.github.tvbox.osc.mobile.data.pan.PanAccountCenter.dismissPending()
+            },
+            title = { Text("允许使用${request.drive.label}登录？") },
+            text = {
+                Text(
+                    "订阅「${request.subscription}」的源想使用你的${request.drive.label}登录信息。" +
+                        "允许后，该订阅的源能以你的网盘账号身份访问和转存文件。" +
+                        "之后可在 设置 → 网盘账号 里撤销。允许后重新打开源生效。",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    com.github.tvbox.osc.mobile.data.pan.PanAccountCenter
+                        .setAuthorized(context, request.subscription, request.drive, true)
+                }) { Text("允许") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    com.github.tvbox.osc.mobile.data.pan.PanAccountCenter
+                        .setAuthorized(context, request.subscription, request.drive, false)
+                }) { Text("拒绝") }
+            },
+        )
+    }
     if (showAbout) {
         AboutDialog(
             version = versionName(context),
