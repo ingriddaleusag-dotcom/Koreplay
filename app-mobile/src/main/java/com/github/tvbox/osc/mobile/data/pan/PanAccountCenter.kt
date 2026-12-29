@@ -153,7 +153,30 @@ object PanAccountCenter {
         if (value.isBlank()) return
         synchronized(lock) {
             prefs(context).edit().putString("cred_${drive.envKey}", encrypt(value.trim())).apply()
+            seedJarTokenFile(context, drive, value.trim())
             version++
+        }
+    }
+
+    /**
+     * JAR 源读不到 ENV，约定从 external/TVBox/uc_token.txt、quark_token.txt
+     * 读 TV token；保存/退出 TV 登录时同步种子文件。
+     */
+    private fun seedJarTokenFile(context: Context, drive: PanDrive, value: String?) {
+        val fileName = when (drive) {
+            PanDrive.UC_TV -> "uc_token.txt"
+            PanDrive.QUARK_TV -> "quark_token.txt"
+            else -> return
+        }
+        runCatching {
+            val dir = java.io.File(context.getExternalFilesDir(null), "TVBox")
+            val file = java.io.File(dir, fileName)
+            if (value.isNullOrBlank()) {
+                file.delete()
+            } else {
+                dir.mkdirs()
+                file.writeText(value)
+            }
         }
     }
 
@@ -170,6 +193,7 @@ object PanAccountCenter {
     fun removeCredential(context: Context, drive: PanDrive) {
         synchronized(lock) {
             prefs(context).edit().remove("cred_${drive.envKey}").apply()
+            seedJarTokenFile(context, drive, null)
             version++
         }
     }

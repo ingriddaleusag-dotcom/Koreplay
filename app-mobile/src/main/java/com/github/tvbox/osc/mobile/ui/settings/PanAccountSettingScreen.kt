@@ -30,10 +30,16 @@ fun PanAccountSettingScreen(onBack: () -> Unit) {
     @Suppress("UNUSED_EXPRESSION") PanAccountCenter.version
     var editing by remember { mutableStateOf<PanDrive?>(null) }
     var webLogin by remember { mutableStateOf<PanDrive?>(null) }
+    var tvLogin by remember { mutableStateOf<PanDrive?>(null) }
     var draft by remember { mutableStateOf("") }
 
     webLogin?.let { drive ->
         PanWebLoginScreen(drive = drive, onBack = { webLogin = null })
+        return
+    }
+
+    tvLogin?.let { drive ->
+        PanTvLoginScreen(drive = drive, onBack = { tvLogin = null })
         return
     }
 
@@ -94,11 +100,8 @@ fun PanAccountSettingScreen(onBack: () -> Unit) {
                 SettingsRow(
                     title = drive.label,
                     subtitle = if (connected) "已登录" else "未登录",
-                    value = if (connected) "更换" else "登录",
-                    onClick = {
-                        editing = drive
-                        draft = ""
-                    },
+                    value = if (connected) "更换" else "扫码登录",
+                    onClick = { tvLogin = drive },
                 )
             }
         }
