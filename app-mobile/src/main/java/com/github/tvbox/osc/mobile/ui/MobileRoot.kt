@@ -2848,7 +2848,7 @@ fun MobileRoot() {
             title = { Text("允许使用${request.drive.label}登录？") },
             text = {
                 Text(
-                    "订阅「${request.subscription}」的源想使用你的${request.drive.label}登录信息。" +
+                    "订阅「${com.github.tvbox.osc.mobile.data.pan.PanAccountCenter.displaySubscription(request.subscription)}」的源想使用你的${request.drive.label}登录信息。" +
                         "允许后，该订阅的源能以你的网盘账号身份访问和转存文件。" +
                         "之后可在 设置 → 网盘账号 里撤销。允许后重新打开源生效。",
                 )
