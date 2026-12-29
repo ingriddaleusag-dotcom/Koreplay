@@ -463,7 +463,8 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit) 
             if (index != tracks.lastIndex) PanelDivider()
         }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        SubtitleSearchSection(session = session, onDismiss = onDismiss)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         ProSettingSlider(
             label = "字幕字号",
             value = session.subtitleSize.toFloat(),
