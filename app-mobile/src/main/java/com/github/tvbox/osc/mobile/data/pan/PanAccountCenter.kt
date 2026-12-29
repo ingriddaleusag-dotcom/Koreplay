@@ -244,8 +244,12 @@ object PanAccountCenter {
      * 记一个待弹窗请求并返回空（本次调用先跑完，用户允许后重启源生效）。
      */
     // ── ENV 私有存储：非网盘键按订阅隔离，源自己的配置/状态 ──────
-    private fun privateKey(subscription: String, envKey: String): String =
-        "priv_${subscription.hashCode()}_$envKey"
+    private fun privateKey(subscription: String, envKey: String): String {
+        val digest = java.security.MessageDigest.getInstance("MD5")
+            .digest(subscription.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        return "priv_${digest}_$envKey"
+    }
 
     fun privateEnvGet(context: Context, subscription: String, envKey: String): String =
         prefs(context).getString(privateKey(subscription, envKey), null).orEmpty()

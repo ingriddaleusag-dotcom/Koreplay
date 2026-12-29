@@ -96,7 +96,17 @@ fun PanWebLoginScreen(drive: PanDrive, onBack: () -> Unit) {
                     }
                 }
                 val cookie = merged.entries.joinToString("; ") { "${it.key}=${it.value}" }
-                if (PanCredentialLogic.looksValid(drive, cookie)) {
+                // 网页 cookie 里要有登录身份字段才算登录成功，防匿名 cookie 误存
+                val identityOk = when (drive) {
+                    PanDrive.TIANYI -> merged.keys.any {
+                        it.equals("COOKIE", true) || it.contains("login", true)
+                    }
+                    PanDrive.XUNLEI -> merged.keys.any {
+                        it.equals("sessionid", true) || it.equals("userid", true)
+                    }
+                    else -> true
+                }
+                if (identityOk && PanCredentialLogic.looksValid(drive, cookie)) {
                     PanAccountCenter.saveCredential(context, drive, cookie)
                     Toast.makeText(context, "${drive.label}已连接", Toast.LENGTH_SHORT).show()
                     onBack()
