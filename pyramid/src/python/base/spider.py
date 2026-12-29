@@ -8,11 +8,70 @@ from abc import abstractmethod, ABCMeta
 from importlib.machinery import SourceFileLoader
 from base.localProxy import Proxy
 
+try:
+    from com.github.catvod.crawler import PanEnvBridge as _PanEnvBridge
+except Exception:
+    _PanEnvBridge = None
+
+
+class _PanEnv:
+    """网盘账号中心 ENV：self.env.get('quark_cookie')，键名与 drpy-node 一致。
+    未授权或未登录返回缺省值（默认空串）；set 为续期回写，宿主同账号校验。"""
+
+    def get(self, key, fallback=''):
+        if _PanEnvBridge is None:
+            return fallback
+        try:
+            value = _PanEnvBridge.get(str(key))
+        except Exception:
+            return fallback
+        return value if value else fallback
+
+    def set(self, key, value):
+        if _PanEnvBridge is None:
+            return
+        try:
+            _PanEnvBridge.set(str(key), '' if value is None else str(value))
+        except Exception:
+            pass
+
+    def delete(self, key):
+        pass
+
+
+class _CloudDrive:
+    """与映匣 self.cloudDrive 字段对齐的只读视图。"""
+
+    _FIELDS = {
+        'quarkCookie': 'quark_cookie',
+        'quarkServiceTicket': 'quark_service_ticket',
+        'ucCookie': 'uc_cookie',
+        'ucToken': 'uc_token',
+        'token': 'ali_token',
+        'baiduCookie': 'baidu_cookie',
+        'pan115Cookie': 'pan115_cookie',
+        'tianyiToken': 'tianyi_token',
+        'pan123Token': 'pan123_token',
+        'yun139Authorization': 'yun139_authorization',
+    }
+
+    def __init__(self, env):
+        self._env = env
+
+    def __getattr__(self, name):
+        key = self._FIELDS.get(name)
+        if key is None:
+            raise AttributeError(name)
+        return self._env.get(key)
+
+
 class Spider(metaclass=ABCMeta):
     _instance = None
 
     def __init__(self):
         self.extend = ''
+        self.env = _PanEnv()
+        self.cloudDrive = _CloudDrive(self.env)
 
     def __new__(cls, *args, **kwargs):
         if cls._instance:

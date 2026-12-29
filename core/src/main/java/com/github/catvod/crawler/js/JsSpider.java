@@ -475,6 +475,18 @@ public class JsSpider extends Spider {
         set(ctx.getGlobalObject(), "local", local);
         bind(local, new local());
 
+        // 网盘账号中心 ENV：ENV.get('quark_cookie')，键名与 drpy-node 一致
+        try {
+            ctx.getGlobalObject().getContext().evaluate(
+                    "globalThis.ENV = {"
+                            + "get: function (key, fallback) { var v = panEnvGet(String(key)); return v ? v : (fallback || ''); },"
+                            + "set: function (key, value) { panEnvSet(String(key), String(value == null ? '' : value)); },"
+                            + "delete: function (key) {}"
+                            + "};");
+        } catch (Throwable th) {
+            JsSpiderDiag.report(api, "pan-env", th);
+        }
+
         String net = FileUtils.loadModule("net.js");
         if (!isInvalidModuleContent(net)) ctx.getGlobalObject().getContext().evaluate(net);
         String polyfill = FileUtils.loadModule("polyfill.js");

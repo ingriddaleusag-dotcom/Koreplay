@@ -71,6 +71,20 @@ public class Global {
         return getProxy(local) + "&from=catvod" + "&siteType=" + siteType + "&siteKey=" + siteKey + "&header=" + URLEncoder.encode(headers.stringify()) + "&url=" + URLEncoder.encode(url);
     }
 
+    /** 网盘账号中心 ENV 读取（JS 侧 globalThis.ENV.get 转调） */
+    @Keep
+    @Function
+    public String panEnvGet(String key) {
+        return com.github.catvod.crawler.PanEnvBridge.get(key);
+    }
+
+    /** 网盘账号中心 ENV 续期回写（JS 侧 globalThis.ENV.set 转调） */
+    @Keep
+    @Function
+    public void panEnvSet(String key, String value) {
+        com.github.catvod.crawler.PanEnvBridge.set(key, value);
+    }
+
     @Keep
     @Function
     public String joinUrl(String parent, String child) {
