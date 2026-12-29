@@ -536,6 +536,8 @@ internal class BackupStore(
                         else -> null
                     }
                 }.toSet() + setOf("Hawk2", "crypto.KEY_256", "audio_track_prefs", "local-file-browser", "rand_thunder_id")
+                    // 网盘账号中心凭证 Keystore 加密且绑定本机，绝不进备份
+                    - setOf(com.github.tvbox.osc.mobile.data.pan.PanAccountCenter.PREFS_NAME)
             }, { name -> app.getSharedPreferences(name, Context.MODE_PRIVATE) }, app.filesDir,
                 File(Environment.getExternalStorageDirectory(), LocalConfigSources.SCRIPT_DIRECTORY), {
                     Hawk.init(app).build()

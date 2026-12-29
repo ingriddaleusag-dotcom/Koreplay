@@ -11,6 +11,7 @@ import com.github.tvbox.osc.mobile.ui.adaptive.tabContentPadding
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -91,6 +92,7 @@ fun SettingsScreen(
     onLogSettings: () -> Unit = {},
     onPluginManager: () -> Unit = {},
     onBackupSync: () -> Unit = {},
+    onPanAccount: () -> Unit = {},
 ) {
     // 首页DIY 的主题文件读取与解析提前在后台做掉，第一次点进去不用现场解析十几套主题
     val rfwPrewarmContext = androidx.compose.ui.platform.LocalContext.current
@@ -179,6 +181,10 @@ fun SettingsScreen(
                 SettingsRow(icon = Icons.Rounded.LiveTv, iconColor = SettingsTint.Red, title = "直播配置", onClick = onLiveConfig)
                 SettingsRow(icon = Icons.Rounded.VideoLibrary, iconColor = SettingsTint.Orange, title = "特殊源归类",
                     subtitle = "短剧、小说、漫画、听书", onClick = onSpecialSources)
+                SettingsRow(icon = Icons.Rounded.Cloud, iconColor = SettingsTint.Blue, title = "网盘账号",
+                    subtitle = "登录一次，源接口直接使用",
+                    value = panAccountSubtitle(),
+                    onClick = onPanAccount)
                 SettingsRow(icon = Icons.Rounded.Movie, iconColor = SettingsTint.Teal, title = "TMDB 配置",
                     value = if (tmdbConfigured) "已配置" else "未配置",
                     onClick = onTmdbConfig,
@@ -316,3 +322,12 @@ private fun wallpaperSubtitle(
 private fun versionName(context: Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
 }.getOrDefault("")
+
+
+@Composable
+private fun panAccountSubtitle(): String {
+    val context = LocalContext.current
+    @Suppress("UNUSED_EXPRESSION") com.github.tvbox.osc.mobile.data.pan.PanAccountCenter.version
+    val count = com.github.tvbox.osc.mobile.data.pan.PanAccountCenter.connectedCount(context)
+    return if (count > 0) "已连接 $count 个" else "未登录"
+}
