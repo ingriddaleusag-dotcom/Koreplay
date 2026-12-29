@@ -11,7 +11,7 @@ const cookie = ENV.get('quark_cookie');
 const token = ENV.get('my_site_token', 'none'); // 第二个参数为缺省值
 ```
 
-Python 爬虫：`self.env.get('quark_cookie')`（后续期）。
+Python 爬虫：`self.env.get('quark_cookie')`，或 `self.cloudDrive.quarkCookie`（字段与映匣一致）。JS 爬虫（QuickJS）同样用全局 `ENV`。
 
 ## 网盘键
 
@@ -45,7 +45,7 @@ ENV.set('quark_cookie', renewedCookie);
 ```
 
 - 仅上表标注可续期的键会被接受，且新 cookie 必须与账号中心保存的是**同一账号**（身份字段相同），否则丢弃。
-- `ENV.set` 非网盘键为源自己的私有存储（后续期），与账号键隔离。
+- `ENV.set` 非网盘键目前丢弃（私有存储后续期），与账号键隔离。
 - TV token 只读，不可续期改写。
 
 ## 安全约定（宿主侧）

@@ -73,6 +73,27 @@ class MobileApp : App() {
         // registers module sources into ApiConfig.
         runCatching { com.github.tvbox.osc.mobile.plugins.vpm.VpmRuntime.init(this) }
             .onFailure { Log.e("MobileApp", "vpm runtime init failed", it) }
+        registerPanEnvBridge()
+    }
+
+    /** JS/Python 爬虫的网盘 ENV 桥：按当前订阅授权读账号中心凭证 */
+    private fun registerPanEnvBridge() {
+        val appContext = applicationContext
+        com.github.catvod.crawler.PanEnvBridge.register(
+            object : com.github.catvod.crawler.PanEnvBridge.Provider {
+                private fun subscription(): String =
+                    Hawk.get(HawkConfig.API_URL, "").orEmpty().trim().ifEmpty { "当前订阅" }
+
+                override fun get(envKey: String): String =
+                    com.github.tvbox.osc.mobile.data.pan.PanAccountCenter
+                        .envValue(appContext, subscription(), envKey)
+
+                override fun set(envKey: String, value: String) {
+                    com.github.tvbox.osc.mobile.data.pan.PanAccountCenter
+                        .renewCredential(appContext, subscription(), envKey, value)
+                }
+            },
+        )
     }
 
     private val appScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.IO) }

@@ -29,7 +29,13 @@ fun PanAccountSettingScreen(onBack: () -> Unit) {
     // 读 version 让保存/撤销后界面刷新
     @Suppress("UNUSED_EXPRESSION") PanAccountCenter.version
     var editing by remember { mutableStateOf<PanDrive?>(null) }
+    var webLogin by remember { mutableStateOf<PanDrive?>(null) }
     var draft by remember { mutableStateOf("") }
+
+    webLogin?.let { drive ->
+        PanWebLoginScreen(drive = drive, onBack = { webLogin = null })
+        return
+    }
 
     SettingsPage(
         title = "网盘账号",
@@ -113,6 +119,12 @@ fun PanAccountSettingScreen(onBack: () -> Unit) {
                 )
             },
             confirmButton = {
+                if (drive.webLogin != null) {
+                    TextButton(onClick = {
+                        editing = null
+                        webLogin = drive
+                    }) { Text("网页登录") }
+                }
                 TextButton(
                     enabled = draft.isNotBlank(),
                     onClick = {
