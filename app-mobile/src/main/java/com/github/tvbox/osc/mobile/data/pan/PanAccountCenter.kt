@@ -243,8 +243,28 @@ object PanAccountCenter {
      * 源读取某网盘键：已授权返回凭证；未授权且中心有该登录、且用户没拒绝过，
      * 记一个待弹窗请求并返回空（本次调用先跑完，用户允许后重启源生效）。
      */
+    // ── ENV 私有存储：非网盘键按订阅隔离，源自己的配置/状态 ──────
+    private fun privateKey(subscription: String, envKey: String): String =
+        "priv_${subscription.hashCode()}_$envKey"
+
+    fun privateEnvGet(context: Context, subscription: String, envKey: String): String =
+        prefs(context).getString(privateKey(subscription, envKey), null).orEmpty()
+
+    fun privateEnvSet(context: Context, subscription: String, envKey: String, value: String) {
+        synchronized(lock) {
+            val editor = prefs(context).edit()
+            if (value.isEmpty()) {
+                editor.remove(privateKey(subscription, envKey))
+            } else {
+                editor.putString(privateKey(subscription, envKey), value)
+            }
+            editor.apply()
+        }
+    }
+
     fun envValue(context: Context, subscription: String, envKey: String): String {
-        val drive = PanDrive.byEnvKey(envKey) ?: return ""
+        val drive = PanDrive.byEnvKey(envKey)
+            ?: return privateEnvGet(context, subscription, envKey)
         val stored = credential(context, drive) ?: return ""
         if (isAuthorized(context, subscription, drive)) {
             return stored
@@ -267,7 +287,10 @@ object PanAccountCenter {
 
     /** 源续期回写：同账号校验通过才更新中心凭证 */
     fun renewCredential(context: Context, subscription: String, envKey: String, renewed: String): Boolean {
-        val drive = PanDrive.byEnvKey(envKey) ?: return false
+        val drive = PanDrive.byEnvKey(envKey) ?: run {
+            privateEnvSet(context, subscription, envKey, renewed)
+            return true
+        }
         if (!isAuthorized(context, subscription, drive)) return false
         val current = credential(context, drive)
         if (!PanCredentialLogic.renewalAccepted(drive, current, renewed)) return false

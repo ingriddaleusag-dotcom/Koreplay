@@ -20,6 +20,7 @@ import com.github.tvbox.osc.mobile.data.pan.PanAccountCenter
 import com.github.tvbox.osc.mobile.data.pan.PanCredentialLogic
 import com.github.tvbox.osc.mobile.data.pan.Pan123Login
 import com.github.tvbox.osc.mobile.data.pan.PanDrive
+import com.github.tvbox.osc.mobile.data.pan.PanHealthCheck
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,6 +41,10 @@ fun PanAccountSettingScreen(onBack: () -> Unit) {
     var account by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var health by remember {
+        mutableStateOf<Map<PanDrive, PanHealthCheck.State>>(emptyMap())
+    }
+    var checking by remember { mutableStateOf(false) }
 
     webLogin?.let { drive ->
         PanWebLoginScreen(drive = drive, onBack = { webLogin = null })
@@ -61,7 +66,12 @@ fun PanAccountSettingScreen(onBack: () -> Unit) {
                 val connected = PanAccountCenter.hasCredential(context, drive)
                 SettingsRow(
                     title = drive.label,
-                    subtitle = if (connected) "已连接" else "未登录",
+                    subtitle = when {
+                        !connected -> "未登录"
+                        health[drive] == PanHealthCheck.State.VALID -> "已连接 · 登录有效"
+                        health[drive] == PanHealthCheck.State.INVALID -> "已连接 · 登录可能已失效，请重新登录"
+                        else -> "已连接"
+                    },
                     value = if (connected) "更换" else "登录",
                     onClick = {
                         editing = drive
@@ -69,6 +79,39 @@ fun PanAccountSettingScreen(onBack: () -> Unit) {
                     },
                 )
             }
+        }
+
+        SettingsGroup("登录状态") {
+            SettingsRow(
+                title = if (checking) "正在检查…" else "检查登录状态",
+                subtitle = "夸克 / UC / 百度 / 115 登录是否还有效",
+                value = "检查",
+                enabled = !checking,
+                onClick = {
+                    checking = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            PanHealthCheck.checkable
+                                .filter { PanAccountCenter.hasCredential(context, it) }
+                                .associateWith { PanHealthCheck.check(context, it) }
+                        }
+                        health = result
+                        checking = false
+                        val invalid = result.filterValues {
+                            it == PanHealthCheck.State.INVALID
+                        }.keys
+                        Toast.makeText(
+                            context,
+                            if (invalid.isEmpty()) {
+                                "检查完成，登录状态正常"
+                            } else {
+                                "${invalid.joinToString("、") { it.label }}登录可能已失效"
+                            },
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                },
+            )
         }
 
         val authorizations = PanAccountCenter.authorizations(context)
