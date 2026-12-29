@@ -445,6 +445,10 @@ object NodeJsSpiderEngine : NodePlugin {
                 put("NODE_PATH", dir.absolutePath)
                 put("T4_STARTUP_CACHE_TTL_MS", if (forceRefresh) "0" else
                     (NodeJsApiStore.cacheDurationMinutes(target) * 60_000L).toString())
+                // 网盘账号中心：只下发该订阅已被授权的网盘登录，run-bundle 暴露为全局 ENV
+                com.github.tvbox.osc.mobile.data.pan.PanAccountCenter
+                    .authorizedEnv(context, target)
+                    .forEach { (key, value) -> put("KOREPLAY_PAN_$key", value) }
                 // The package owns its listening port; other instances are left untouched
                 // unless startup confirms a port conflict and enters the retry path.
             }
@@ -863,6 +867,25 @@ object NodeJsSpiderEngine : NodePlugin {
                 val url = opt?.get("url")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
                 if (url.isNotEmpty()) onOpenWebview?.invoke(url)
                 ok()
+            }
+            // 网盘 ENV：源读取未下发的键（触发授权弹窗）与续期回写
+            "panEnvGet" -> {
+                val key = opt?.get("key")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+                val value = com.github.tvbox.osc.mobile.data.pan.PanAccountCenter
+                    .envValue(context, target, key)
+                JsonObject().apply {
+                    addProperty("success", true)
+                    addProperty("value", value)
+                }
+            }
+            "panEnvSet" -> {
+                val key = opt?.get("key")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+                val value = opt?.get("value")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+                val accepted = com.github.tvbox.osc.mobile.data.pan.PanAccountCenter
+                    .renewCredential(context, target, key, value)
+                JsonObject().apply {
+                    addProperty("success", accepted)
+                }
             }
             "danmuPush" -> {
                 if (!isActive) return ok()

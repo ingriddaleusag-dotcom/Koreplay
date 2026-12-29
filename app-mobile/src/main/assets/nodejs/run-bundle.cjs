@@ -85,6 +85,51 @@ function cloneOptions(options) {
   return { ...options, headers: options.headers ? { ...options.headers } : {} };
 }
 
+// ── 网盘账号中心 ENV ─────────────────────────────────────────────
+// 宿主只把该订阅已被授权的网盘登录以 KOREPLAY_PAN_<key> 下发，启动时读入缓存。
+// ENV.get 读不到时异步通知宿主（触发授权弹窗），本次返回空；用户允许后
+// 重新打开源，凭证随启动下发。ENV.set 把续期后的 cookie 异步回写宿主，
+// 同账号校验通过才接受。协议见 docs/source-protocol/网盘账号ENV协议.md，
+// 键名与 drpy-node 一致。
+const panEnvCache = {};
+const panEnvRequested = new Set();
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith('KOREPLAY_PAN_')) {
+    panEnvCache[name.slice('KOREPLAY_PAN_'.length)] = process.env[name];
+    delete process.env[name];
+  }
+}
+function panEnvMessage(action, opt) {
+  const port = Number.parseInt(process.env.T4_DART_MESSAGE_PORT || '0', 10);
+  if (!(port > 0)) return;
+  try {
+    const body = JSON.stringify({ action, opt });
+    const req = http.request({
+      host: '127.0.0.1', port, path: '/msg', method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+    }, (res) => { res.resume(); });
+    req.on('error', () => {});
+    req.end(body);
+  } catch (_) {}
+}
+globalThis.ENV = {
+  get(key, fallback = '') {
+    if (Object.prototype.hasOwnProperty.call(panEnvCache, key)) return panEnvCache[key];
+    if (!panEnvRequested.has(key)) {
+      panEnvRequested.add(key);
+      panEnvMessage('panEnvGet', { key });
+    }
+    return fallback;
+  },
+  set(key, value) {
+    panEnvCache[key] = String(value ?? '');
+    panEnvMessage('panEnvSet', { key, value: panEnvCache[key] });
+  },
+  delete(key) {
+    delete panEnvCache[key];
+  },
+};
+
 function applyServerRedirect(options) {
   if (!redirectServerBaseUrl) return options;
   const host = String(options.hostname || options.host || '').replace(/^\[|\]$/g, '').replace(/:\d+$/, '');
