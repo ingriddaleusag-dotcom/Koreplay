@@ -99,7 +99,7 @@ for (const name of Object.keys(process.env)) {
     delete process.env[name];
   }
 }
-function panEnvMessage(action, opt) {
+function panEnvMessage(action, opt, onValue) {
   const port = Number.parseInt(process.env.T4_DART_MESSAGE_PORT || '0', 10);
   if (!(port > 0)) return;
   try {
@@ -107,7 +107,17 @@ function panEnvMessage(action, opt) {
     const req = http.request({
       host: '127.0.0.1', port, path: '/msg', method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
-    }, (res) => { res.resume(); });
+    }, (res) => {
+      if (!onValue) { res.resume(); return; }
+      let data = '';
+      res.on('data', (chunk) => { data += chunk; });
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(data);
+          if (parsed && typeof parsed.value === 'string' && parsed.value) onValue(parsed.value);
+        } catch (_) {}
+      });
+    });
     req.on('error', () => {});
     req.end(body);
   } catch (_) {}
@@ -117,7 +127,8 @@ globalThis.ENV = {
     if (Object.prototype.hasOwnProperty.call(panEnvCache, key)) return panEnvCache[key];
     if (!panEnvRequested.has(key)) {
       panEnvRequested.add(key);
-      panEnvMessage('panEnvGet', { key });
+      // 已授权但启动时没下发（登录/授权在包启动后）的凭证，异步补进缓存
+      panEnvMessage('panEnvGet', { key }, (value) => { panEnvCache[key] = value; });
     }
     return fallback;
   },

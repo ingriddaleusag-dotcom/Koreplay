@@ -67,11 +67,12 @@ class _CloudDrive:
 
 class Spider(metaclass=ABCMeta):
     _instance = None
+    # 类属性：子类不调用 super().__init__() 时也能用
+    env = _PanEnv()
+    cloudDrive = _CloudDrive(env)
 
     def __init__(self):
         self.extend = ''
-        self.env = _PanEnv()
-        self.cloudDrive = _CloudDrive(self.env)
 
     def __new__(cls, *args, **kwargs):
         if cls._instance:

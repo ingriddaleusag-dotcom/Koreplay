@@ -150,6 +150,7 @@ object PanAccountCenter {
 
     // ── 凭证 ──────────────────────────────────────────────────────
     fun saveCredential(context: Context, drive: PanDrive, value: String) {
+        if (value.isBlank()) return
         synchronized(lock) {
             prefs(context).edit().putString("cred_${drive.envKey}", encrypt(value.trim())).apply()
             version++
@@ -218,9 +219,9 @@ object PanAccountCenter {
      */
     fun envValue(context: Context, subscription: String, envKey: String): String {
         val drive = PanDrive.byEnvKey(envKey) ?: return ""
-        if (!hasCredential(context, drive)) return ""
+        val stored = credential(context, drive) ?: return ""
         if (isAuthorized(context, subscription, drive)) {
-            return credential(context, drive).orEmpty()
+            return stored
         }
         val denied = readTable(context, DENIED_KEY)[subscription]?.contains(envKey) == true
         if (!denied && pendingRequest == null) {
@@ -246,6 +247,22 @@ object PanAccountCenter {
         if (!PanCredentialLogic.renewalAccepted(drive, current, renewed)) return false
         saveCredential(context, drive, renewed)
         return true
+    }
+
+    /** 设置页撤销授权：只移除允许，不记拒绝，下次读取会重新弹窗询问 */
+    fun revokeAuthorization(context: Context, subscription: String, drive: PanDrive) {
+        synchronized(lock) {
+            val auth = readTable(context, AUTH_KEY)
+            auth[subscription]?.remove(drive.envKey)
+            writeTable(context, AUTH_KEY, auth)
+            version++
+        }
+    }
+
+    /** 弹窗/列表里展示的订阅名：只留主机名，避免完整地址（含可能的 token）外露 */
+    fun displaySubscription(subscription: String): String {
+        val host = runCatching { java.net.URI(subscription).host }.getOrNull()
+        return host ?: subscription.take(40)
     }
 
     fun dismissPending() {

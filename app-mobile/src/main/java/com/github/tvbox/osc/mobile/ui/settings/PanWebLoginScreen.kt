@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,8 +33,7 @@ val PanDrive.webLogin: Pair<String, List<String>>?
             listOf("https://pan.baidu.com", "https://passport.baidu.com")
         PanDrive.PAN115 -> "https://115.com" to
             listOf("https://115.com", "https://passportapi.115.com")
-        PanDrive.ALI -> "https://www.alipan.com" to
-            listOf("https://www.alipan.com", "https://auth.alipan.com")
+        // 阿里需要 refresh_token，网页 cookie 不能替代，不提供网页登录
         else -> null
     }
 
@@ -61,10 +61,20 @@ fun PanWebLoginScreen(drive: PanDrive, onBack: () -> Unit) {
             WebView(context).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                // 桌面 UA 避免被跳到 App 下载页，登录 cookie 与网页版一致
+                settings.userAgentString =
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                        "(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
                 CookieManager.getInstance().setAcceptCookie(true)
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                 webViewClient = WebViewClient()
                 loadUrl(startUrl)
+            }
+        }
+        DisposableEffect(webView) {
+            onDispose {
+                webView.stopLoading()
+                webView.destroy()
             }
         }
         AndroidView(factory = { webView }, modifier = Modifier.weight(1f).fillMaxWidth())

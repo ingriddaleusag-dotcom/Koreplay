@@ -21,7 +21,7 @@ import com.github.tvbox.osc.mobile.data.pan.PanDrive
 
 /**
  * 网盘账号中心：登录一次，源通过 ENV 读取（见 docs/source-protocol/网盘账号ENV协议.md）。
- * 一期为粘贴登录；扫码/网页登录在后续期补。授权按订阅管理，可撤销。
+ * 粘贴或网页登录；授权按订阅管理，可撤销。
  */
 @Composable
 fun PanAccountSettingScreen(onBack: () -> Unit) {
@@ -71,11 +71,11 @@ fun PanAccountSettingScreen(onBack: () -> Unit) {
                         val drive = PanDrive.byEnvKey(envKey)
                         SettingsRow(
                             title = drive?.label ?: envKey,
-                            subtitle = subscription,
+                            subtitle = PanAccountCenter.displaySubscription(subscription),
                             value = "撤销",
                             onClick = {
                                 if (drive != null) {
-                                    PanAccountCenter.setAuthorized(context, subscription, drive, false)
+                                    PanAccountCenter.revokeAuthorization(context, subscription, drive)
                                     Toast.makeText(context, "已撤销授权", Toast.LENGTH_SHORT).show()
                                 }
                             },
