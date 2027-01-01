@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- 本地配置包（/sdcard 下的 json + spider.jar + py）需要在 Android 11+ 直接读文件 -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- VPM 模块 VPN 前台服务类型（Android 14+ systemExempted）与通知 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application
+        android:name=".MobileApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:largeHeap="true"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/MobileTheme"
+        android:usesCleartextTraffic="true">
+
+        <!-- documentLaunchMode=intoExisting：桌面快捷方式带 NEW_DOCUMENT +
+             每模块唯一 data uri 时成为独立文档任务（同模块复用、不同模块
+             分开）；应用内打开不带该标志，仍在本体任务栈。
+             autoRemoveFromRecents：模块窗口关掉（根页 finish）后卡片不留，
+             按 Home 切走时卡片保留可回；应用内打开时根是 MainActivity，
+             不受影响。 -->
+        <activity
+            android:name=".plugins.vpm.VpmPageActivity"
+            android:exported="false"
+            android:autoRemoveFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:documentLaunchMode="intoExisting"
+            android:theme="@style/VpmModuleTheme"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- VPM 阅读推送承载页：复用小说、漫画与听书扩展阅读器 -->
+        <activity
+            android:name=".plugins.vpm.VpmReaderActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- VPM 内嵌页 launch/permissions 结果中转（透明，无界面） -->
+        <activity
+            android:name=".plugins.vpm.VpmResultActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="push" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:pathPattern=".*\.py" />
+                <data android:scheme="file" android:pathPattern=".*\.py" />
+                <data android:pathSuffix=".py" />
+                <data android:mimeType="text/x-python" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:pathPattern=".*\.js" />
+                <data android:scheme="file" android:pathPattern=".*\.js" />
+                <data android:pathSuffix=".js" />
+                <data android:mimeType="text/javascript" />
+                <data android:mimeType="application/javascript" />
+                <data android:mimeType="application/x-javascript" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="text/x-python" />
+                <data android:mimeType="text/javascript" />
+                <data android:mimeType="application/javascript" />
+            </intent-filter>
+            <!-- 插件只从应用内的插件管理页安装，不声明 .koreplugin 的打开方式。 -->
+            <!-- DocumentsUI 经常不给 content:// 文件提供扩展名，只提供通用 MIME。 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:scheme="content" android:mimeType="text/plain" />
+                <data android:scheme="content" android:mimeType="text/x-python" />
+                <data android:scheme="content" android:mimeType="text/javascript" />
+                <data android:scheme="content" android:mimeType="application/javascript" />
+                <data android:scheme="content" android:mimeType="application/x-javascript" />
+                <data android:scheme="content" android:mimeType="application/octet-stream" />
+                <data android:scheme="file" android:mimeType="text/plain" />
+                <data android:scheme="file" android:mimeType="text/x-python" />
+                <data android:scheme="file" android:mimeType="text/javascript" />
+                <data android:scheme="file" android:mimeType="application/javascript" />
+                <data android:scheme="file" android:mimeType="application/x-javascript" />
+                <data android:scheme="file" android:mimeType="application/octet-stream" />
+            </intent-filter>
+        </activity>
+
+        <!-- .vpm 模块包：文件管理器打开或其它应用分享时直接进入安装确认 -->
+        <activity
+            android:name=".plugins.vpm.VpmInstallActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter android:label="安装 VPM 模块">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:scheme="content" android:host="*" android:pathPattern=".*\.vpm" />
+                <data android:scheme="file" android:host="*" android:pathPattern=".*\.vpm" />
+                <data android:pathSuffix=".vpm" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-vpm" />
+            </intent-filter>
+            <intent-filter android:label="安装 VPM 模块">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-vpm" />
+            </intent-filter>
+        </activity>
+
+        <!-- 外部浏览器授权（Trakt 等）跳回 App 的落点：透明页，转给 MainActivity 后立即关闭 -->
+        <activity
+            android:name=".OAuthCallbackActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.oauth"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${deepLinkScheme}" />
+            </intent-filter>
+            <!-- Production OAuth uses this verified HTTPS link. The matching
+                 assetlinks.json lives at the domain root, outside /Koreplay-site/. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="ingriddaleusag-dotcom.github.io"
+                    android:path="/Koreplay-site/trakt/callback/" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".bootstrap.RestoreRestartActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":restore_restart"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name=".extension.ExtensionSyncService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name=".ui.player.BackgroundPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- VPM 模块共用 VPN 服务：受系统权限保护，授权仅用户主动连接时申请 -->
+        <service
+            android:name=".plugins.vpm.VpmVpnService"
+            android:exported="true"
+            android:foregroundServiceType="systemExempted"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".bootstrap.WebDavBackupJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- The optional Node plugin supplies the implementation. Each project
+             is a native child process; this service keeps their owner alive. -->
+        <service
+            android:name=".node.projects.NodeProjectForegroundService"
+            android:exported="false"
+            android:stopWithTask="false" />
+
+        <!-- DLNA 投屏用的 UPnP 服务（core 里的实现） -->
+        <service
+            android:name="com.github.tvbox.osc.dlna.DLNACastService"
+            android:exported="false" />
+
+        <!-- 诊断日志（崩溃日志 / 运行日志）分享用，统一走 FileProvider，避免高版本 Android 的 FileUriExposedException -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/diagnostic_file_paths" />
+        </provider>
+    </application>
+
+</manifest>
